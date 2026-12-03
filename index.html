@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Interactivo de Parroquias — Cuenca y Azuay (N = 195)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1B365D;
+      --primary-light: #2A6F97;
+      --accent: #0D9488;
+      --accent-soft: #CCFBF1;
+      --bg: #F1F5F9;
+      --card: #FFFFFF;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, #1B365D 0%, #0F294A 100%);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+    header p { font-size: 0.82rem; color: #CBD5E1; margin-top: 2px; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge-header {
+      background: rgba(13, 148, 136, 0.25);
+      border: 1px solid #14B8A6;
+      color: #99F6E4;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .container { max-width: 1440px; margin: 0 auto; padding: 16px 20px 32px; }
+
+    /* Selector Strip */
+    .selector-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .selector-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .selector-top span {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .multi-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .parroquia-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1.5px solid #CBD5E1;
+      background: #F8FAFC;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill:hover { border-color: var(--accent); background: #F0FDFA; transform: translateY(-1px); }
+    .pill.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
+    }
+
+    /* Filter Bar */
+    .filter-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      align-items: end;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .filter-group label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .filter-group select, .filter-group button {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #CBD5E1;
+      font-size: 0.84rem;
+      font-family: inherit;
+      background: #F8FAFC;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn-reset {
+      background: var(--primary) !important;
+      color: #fff !important;
+      font-weight: 600;
+      border: none !important;
+    }
+    .btn-reset:hover { background: var(--primary-light) !important; }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .kpi-card.accent { border-top-color: var(--accent); }
+    .kpi-title { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-value { font-size: 1.45rem; font-weight: 800; color: var(--primary); margin: 4px 0 2px; }
+    .kpi-card.accent .kpi-value { color: #0F766E; }
+    .kpi-sub { font-size: 0.76rem; color: var(--muted); }
+
+    /* Main Split: Map + Charts */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 980px) { .main-grid { grid-template-columns: 1fr; } }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-header h2 { font-size: 0.96rem; font-weight: 700; color: var(--primary); }
+    .panel-header span { font-size: 0.76rem; color: var(--muted); }
+    #map {
+      height: 455px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+    .charts-col { display: flex; flex-direction: column; gap: 14px; }
+    .chart-box { position: relative; height: 195px; width: 100%; }
+
+    /* Ficha de Parroquia Activa */
+    .parr-ficha {
+      margin-top: 10px;
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .parr-ficha strong { color: var(--primary); font-size: 0.88rem; }
+
+    /* Table */
+    .table-wrap {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--primary);
+      color: #fff;
+      text-align: left;
+      padding: 9px 10px;
+      font-weight: 600;
+      z-index: 2;
+    }
+    tbody td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    tbody tr:hover { background: #F1F5F9; }
+    tbody tr.highlight-row { background: #CCFBF1; font-weight: 600; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .tag-urb { background: #DBEAFE; color: #1E40AF; }
+    .tag-rur { background: #E2E8F0; color: #334155; }
+    .tag-si { background: #DCFCE7; color: #166534; }
+    .tag-no { background: #FEE2E2; color: #991B1B; }
+    a.link-anuncio { color: #0369A1; font-weight: 600; text-decoration: none; }
+    a.link-anuncio:hover { text-decoration: underline; }
+
+    /* Map Markers */
+    .parroquia-marker {
+      background: #1B365D;
+      color: #fff;
+      border: 2.5px solid #fff;
+      border-radius: 12px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .parroquia-marker:hover { transform: scale(1.06); }
+    .parroquia-marker.selected {
+      background: #0D9488;
+      border-color: #FEF08A;
+      transform: scale(1.13);
+      z-index: 999 !important;
+    }
+    .parroquia-marker small { display: block; font-size: 9.5px; font-weight: 500; color: #E2E8F0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Dashboard Geoespacial de Parroquias — Mapa de Cuenca y Azuay</h1>
+    <p>Ubicación verificada: Cuenca y Azuay, Ecuador • Toca cualquier parroquia directamente en el mapa o usa los botones para seleccionar una o varias parroquias (N = 195)</p>
+  </div>
+  <div class="header-actions">
+    <div class="badge-header" id="active-scope-badge">Seleccionadas: Todas las Parroquias (195)</div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Interactive Parroquia Pill Selector -->
+  <div class="selector-card">
+    <div class="selector-top">
+      <span>1. Selecciona Parroquias (Clic en botón o toca en el mapa):</span>
+      <label class="multi-toggle">
+        <input type="checkbox" id="chk-multi" />
+        Permitir selección múltiple de parroquias
+      </label>
+    </div>
+    <div class="parroquia-pills" id="parroquia-pills"></div>
+  </div>
+
+  <!-- Secondary Attribute Filters -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>Parroquia (Desplegable)</label>
+      <select id="f-parroquia" onchange="onDropdownParroquia(this.value)">
+        <option value="ALL">Todas las parroquias (7)</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Zona</label>
+      <select id="f-zona" onchange="applyFilters()">
+        <option value="ALL">Todas (Rural y Urbano)</option>
+        <option value="Urbano">Urbano</option>
+        <option value="Rural">Rural</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Topografía</label>
+      <select id="f-topo" onchange="applyFilters()">
+        <option value="ALL">Todas</option>
+        <option value="Plano">Plano</option>
+        <option value="Irregular">Irregular</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Alcantarillado</label>
+      <select id="f-alcant" onchange="applyFilters()">
+        <option value="ALL">Todos</option>
+        <option value="Si">Sí</option>
+        <option value="No">No</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Servicios Básicos</label>
+      <select id="f-serv" onchange="applyFilters()">
+        <option value="ALL">Todos</option>
+        <option value="Si">Sí</option>
+        <option value="No">No</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <button class="btn-reset" onclick="resetFilters()">Ver Todas las Parroquias</button>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-title">Terrenos en Selección</div>
+      <div class="kpi-value" id="kpi-count">195</div>
+      <div class="kpi-sub" id="kpi-count-sub">100.0% de la base analizada</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title">Precio Promedio (Valor)</div>
+      <div class="kpi-value" id="kpi-val-avg">$284,450</div>
+      <div class="kpi-sub" id="kpi-val-med">Mediana: $140,000</div>
+    </div>
+    <div class="kpi-card accent">
+      <div class="kpi-title">Costo Promedio / m²</div>
+      <div class="kpi-value" id="kpi-vm2-avg">$183.00</div>
+      <div class="kpi-sub" id="kpi-vm2-med">Mediana: $81.40/m² | Mín: $3.28</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-title">Superficie Promedio</div>
+      <div class="kpi-value" id="kpi-area-avg">3,674 m²</div>
+      <div class="kpi-sub" id="kpi-area-med">Mediana: 1,436 m²</div>
+    </div>
+    <div class="kpi-card accent">
+      <div class="kpi-title">Perfil Óptimo Completo</div>
+      <div class="kpi-value" id="kpi-opt">84 (43.1%)</div>
+      <div class="kpi-sub">Plano + Alcantarillado + Serv. Básicos</div>
+    </div>
+  </div>
+
+  <!-- Map & Charts Split -->
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <h2>Mapa Interactivo de Cuenca y Azuay — Toca una Parroquia</h2>
+        <span>Clic en marcador o círculo sombreado</span>
+      </div>
+      <div id="map"></div>
+      <div class="parr-ficha" id="parr-ficha">
+        <strong>Vista General (7 Parroquias):</strong> Toca cualquier parroquia en el mapa para acercar la vista y ver sus indicadores locales. Mejor oportunidad urbana: <b>ID 140 en San Joaquín ($52,000 — $28.89/m²)</b>.
+      </div>
+    </div>
+
+    <div class="charts-col">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Costo Promedio por m² por Parroquia (USD)</h2>
+          <span>Clic en barra para seleccionar parroquia</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chartParroquia"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Características Técnicas de la Selección (%)</h2>
+          <span id="chart2-sub">Sobre parroquias seleccionadas</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="chartCaract"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtered Data Table -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2 id="table-title">Listado de Terrenos de la Selección (195)</h2>
+      <span>Ordenado por menor costo por m² ($/m²)</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Parroquia</th>
+            <th>Zona</th>
+            <th>Metraje (m²)</th>
+            <th>Precio Total ($)</th>
+            <th>Costo / m²</th>
+            <th>Topografía</th>
+            <th>Alcant.</th>
+            <th>Serv. Básicos</th>
+            <th>Registrante</th>
+            <th>Enlace</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-terrenos"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = [{"id": 1, "n": "STEVEN", "m": 3485.0, "v": 169000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 48.49, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-rosa-de-oro-145190050.html?n_src=Listado&n_pg=1&n_pos=1"}, {"id": 2, "n": "STEVEN", "m": 1333.0, "v": 95000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 71.27, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-conjunto-privado.-a-15-minutos-de-146818628.html?n_src=Listado&n_pg=1&n_pos=2"}, {"id": 3, "n": "STEVEN", "m": 4243.0, "v": 45000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 10.61, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-santa-rosa-145187571.html?n_src=Listado&n_pg=1&n_pos=3"}, {"id": 4, "n": "STEVEN", "m": 1000.0, "v": 63900.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 63.9, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-a-excelente-precio-a-minutos-de-cuenca.-147543653.html?n_src=Listado&n_pg=1&n_pos=6"}, {"id": 5, "n": "STEVEN", "m": 160.0, "v": 13500.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 84.38, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-de-oportunidad-en-ranco-alegre-en-148488506.html?n_src=Listado&n_pg=1&n_pos=7"}, {"id": 6, "n": "JHON", "m": 1860.0, "v": 55000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 29.57, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein--terreno-en-venta-gran-oportunidad-de-inversion!-148491609.html?n_src=Listado&n_pg=1&n_pos=6"}, {"id": 7, "n": "JHON", "m": 3000.0, "v": 150000.0, "z": "Rural", "a": "Si", "s": "No", "t": "Irregular", "p": "Tarqui", "vm2": 50.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-cuenca-sector-chaullayacu-tarqui-147925705.html?n_src=Listado&n_pg=1&n_pos=7"}, {"id": 8, "n": "JHON", "m": 5454.0, "v": 165000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 30.25, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-tarqui-sector-carmen-de-tarqui-147934775.html?n_src=Listado&n_pg=1&n_pos=8"}, {"id": 9, "n": "JHON", "m": 1600.0, "v": 192000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 120.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-conjunto-exclusivo-zhucay-tarqui-146248529.html?n_src=Listado&n_pg=1&n_pos=9"}, {"id": 10, "n": "JHON", "m": 1431.0, "v": 78000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 54.51, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein--tu-oportunidad-de-inversion-en-tarqui!-147677822.html?n_src=Listado&n_pg=1&n_pos=10"}, {"id": 11, "n": "ALEJANDRO", "m": 1000.0, "v": 90000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 90.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-zhucay-146258397.html?n_src=Listado&n_pg=1&n_pos=11"}, {"id": 12, "n": "ALEJANDRO", "m": 9500.0, "v": 330000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 34.74, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-tarqui-146249643.html?n_src=Listado&n_pg=1&n_pos=12"}, {"id": 13, "n": "ALEJANDRO", "m": 6428.0, "v": 152675.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 23.75, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-se-vende-terreno-en-zhucay-via-tutupali-148251743.html?n_src=Listado&n_pg=1&n_pos=13"}, {"id": 14, "n": "ALEJANDRO", "m": 2256.0, "v": 82000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 36.35, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-de-2-256-m-sup2--en-venta-tarqui-cuenca-147563107.html?n_src=Listado&n_pg=1&n_pos=14"}, {"id": 15, "n": "ALEJANDRO", "m": 1841.0, "v": 82000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 44.54, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-tarqui-146247399.html?n_src=Listado&n_pg=1&n_pos=15"}, {"id": 16, "n": "YENEDID", "m": 10000.0, "v": 330000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 33.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-tarqui-venta-de-01-hectarea-de-terreno-con-casa-144969899.html?n_src=Listado&n_pg=1&n_pos=17"}, {"id": 17, "n": "YENEDID", "m": 9000.0, "v": 35000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 3.89, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html?n_src=Listado&n_pg=1&n_pos=19"}, {"id": 18, "n": "YENEDID", "m": 1333.0, "v": 105000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 78.77, "u": "https://casas.mitula.ec/adform/24301-256-7679-820d24509292-bea6-199352d-186d?page=1&pos=8&t_sec=1&t_pvid=63bd2bba-d412-4068-9781-3ea2d86a71d8&hd=false"}, {"id": 19, "n": "YENEDID", "m": 674.0, "v": 119000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 176.56, "u": "https://www.properati.com.ec/detalle/14032-32-7d65-fcef3af9f134-192931a-852d-7025"}, {"id": 20, "n": "YENEDID", "m": 18000.0, "v": 630000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 35.0, "u": "https://www.properati.com.ec/detalle/14032-32-f60e-9731ea95ab37-19b23ad-876f-7394"}, {"id": 21, "n": "DANIELA", "m": 3226.0, "v": 175000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 54.25, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-casa-en-venta.-63564314.html?n_src=Listado&n_pg=1&n_pos=42"}, {"id": 22, "n": "DANIELA", "m": 1200.0, "v": 78000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 65.0, "u": "Terrenos de 1200 m² en Venta en El Sector de Tutupali Tarqui - Cuenca, Azuay - Plusvalía"}, {"id": 23, "n": "DANIELA", "m": 1000.0, "v": 75000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 75.0, "u": "En Venta Excelente Terreno en La Urbanización Sina, Azuay - Plusvalía"}, {"id": 24, "n": "DANIELA", "m": 26000.0, "v": 350000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 13.46, "u": "Propiedad Ganadera en Venta en Nero Yanasacha, Azuay - Plusvalía"}, {"id": 25, "n": "DANIELA", "m": 21000.0, "v": 220000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 10.48, "u": "En Tarqui Terreno Plano en Venta con Frente a La Vía, Azuay - Plusvalía"}, {"id": 26, "n": "ANGIE", "m": 20000.0, "v": 250000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 12.5, "u": "https://www.plusvalia.com/propiedades/clasificado/veclhqin-tutupali-venta-de-02-ha-de-terreno-para-sembrios-o-141911057.html?n_src=Listado&n_pg=1&n_pos=26"}, {"id": 27, "n": "ANGIE", "m": 9000.0, "v": 35000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 3.89, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html?n_src=Listado&n_pg=1&n_pos=27"}, {"id": 28, "n": "ANGIE", "m": 82000.0, "v": 269000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 3.28, "u": "Hermoso Terreno en Tutupali Chico, Cerca del Sector de Tarqui, Azuay - Plusvalía"}, {"id": 29, "n": "ANGIE", "m": 80000.0, "v": 800000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Tarqui", "vm2": 10.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-venta-de-terreno-de-8-hectareas-con-bosque-de-pino-en-145054544.html?n_src=Listado&n_pg=1&n_pos=32"}, {"id": 30, "n": "ANGIE", "m": 13333.0, "v": 117000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Tarqui", "vm2": 8.78, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein--oportunidad-unica-en-tarqui!-terreno-en-urbanizacion-146996274.html?n_src=Listado&n_pg=1&n_pos=36"}, {"id": 31, "n": "ARACELY", "m": 4700.0, "v": 168000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Ricaurte", "vm2": 35.74, "u": "https://www.icasas.ec/propiedad/7e02-b30d-7180d836-a3eb219e95d3-1274"}, {"id": 32, "n": "ARACELY", "m": 710.0, "v": 135000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 190.14, "u": "https://casas.mitula.ec/adform/24301-256-12ee-13889e575bb9-8139-13a720d0-5903?page=1&pos=22&t_sec=1&t_pvid=1e9f4ab5-1e41-44c1-9bc3-88e849586cd8&hd=false"}, {"id": 33, "n": "ARACELY", "m": 357.0, "v": 67500.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 189.08, "u": "https://www.properati.com.ec/detalle/14032-32-5825-e99fb94bc2c2-76c77d30-838d-120e"}, {"id": 34, "n": "ARACELY", "m": 1400.0, "v": 174000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 124.29, "u": "https://www.icasas.ec/propiedad/7bb3-991d-cc291116-1315f4a8cc81-1f8e"}, {"id": 35, "n": "ARACELY", "m": 1640.0, "v": 2620400.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 1597.8, "u": "https://www.icasas.ec/propiedad/f9fe-a07a-66f9dace-52ee935977b-4fc6"}, {"id": 36, "n": "Juan Galarza", "m": 430.0, "v": 185000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 430.23, "u": "https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-ricaurte-azuay-u4115034"}, {"id": 37, "n": "Juan Galarza", "m": 3231.0, "v": 115000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 35.59, "u": "https://www.icasas.ec/propiedad/271079"}, {"id": 38, "n": "Juan Galarza", "m": 253.0, "v": 73000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 288.54, "u": "https://www.icasas.ec/propiedad/4a1b-99d9-1990ccd-60fa46071a86-7ffd"}, {"id": 39, "n": "Juan Galarza", "m": 669.0, "v": 74000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 110.61, "u": "https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-ricaurte-azuay-u5927767"}, {"id": 40, "n": "Juan Galarza", "m": 2536.0, "v": 135000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Ricaurte", "vm2": 53.23, "u": "https://www.icasas.ec/propiedad/270470"}, {"id": 41, "n": "Guaillas", "m": 406.0, "v": 128000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 315.27, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-sector-san-joaquin-406-m-sup2-148313440.html?n_src=Listado&n_pg=1&n_pos=1"}, {"id": 42, "n": "Guaillas", "m": 1000.0, "v": 168000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 168.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-san-joaquin-146258381.html?n_src=Listado&n_pg=1&n_pos=2"}, {"id": 43, "n": "Guaillas", "m": 1000.0, "v": 280000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 280.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-cerca-al-tenis-club-en-venta-esquinero-148508293.html?n_src=Listado&n_pg=1&n_pos=3"}, {"id": 44, "n": "Guaillas", "m": 1306.0, "v": 198000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 151.61, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-lote-en-cuenca-sector-altos-de-san-joaquin-142879325.html?n_src=Listado&n_pg=1&n_pos=5"}, {"id": 45, "n": "Guaillas", "m": 1740.0, "v": 97000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "San Joaquin", "vm2": 55.75, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta.-63574995.html?n_src=Listado&n_pg=1&n_pos=7"}, {"id": 46, "n": "Pedro Sisalima", "m": 765.0, "v": 42000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 54.9, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-grande-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"}, {"id": 47, "n": "Pedro Sisalima", "m": 1592.0, "v": 92520.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 58.12, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-gran-oferta-de-terreno-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"}, {"id": 48, "n": "Pedro Sisalima", "m": 2400.0, "v": 138000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 57.5, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-mega-terreno-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"}, {"id": 49, "n": "Pedro Sisalima", "m": 710.3, "v": 42378.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 59.66, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-zona-residencial-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"}, {"id": 50, "n": "Pedro Sisalima", "m": 2100.0, "v": 120000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 57.14, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-con-servicios-en-venta-san-joaquin-2.300-148295220.sc=&n_pg=1&n_pos=2"}, {"id": 51, "n": "Joshtyn Dydiher Castelo", "m": 1250.0, "v": 181250.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 145.0, "u": "https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"}, {"id": 52, "n": "Joshtyn Dydiher Castelo", "m": 1015.0, "v": 147175.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 145.0, "u": "https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"}, {"id": 53, "n": "Joshtyn Dydiher Castelo", "m": 1000.0, "v": 145000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 145.0, "u": "https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"}, {"id": 54, "n": "Joshtyn Dydiher Castelo", "m": 1050.0, "v": 152250.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 145.0, "u": "https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"}, {"id": 55, "n": "Joshtyn Dydiher Castelo", "m": 835.0, "v": 121075.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 145.0, "u": "https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405/detail/terrenos-desde-1000-m--san-joaquin"}, {"id": 56, "n": "Santiago Galán", "m": 1436.0, "v": 398500.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 277.51, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-de-venta-en-urbanizacion-prado-rio-66758351.html?n_src=Listado&n_pg=1&n_pos=13"}, {"id": 57, "n": "Santiago Galán", "m": 1661.0, "v": 260000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 156.53, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-zona-residencial-y-comercial-148426233.html?n_src=Listado&n_pg=1&n_pos=12"}, {"id": 58, "n": "Santiago Galán", "m": 980.0, "v": 160000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 163.27, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-san-jose-de-san-joaquin-63165425.html?n_src=Listado&n_pg=1&n_pos=11"}, {"id": 59, "n": "Santiago Galán", "m": 1452.0, "v": 320000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 220.39, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-exclusivo-sector:-san-joaquin-145197234.html?n_src=Listado&n_pg=1&n_pos=10"}, {"id": 60, "n": "Santiago Galán", "m": 706.0, "v": 285000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 403.68, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-en-san-joaquin-terreno-comercial-con-frente-a-la-145661359.html?n_src=Listado&n_pg=1&n_pos=8"}, {"id": 61, "n": "Christopher Bernal", "m": 602.0, "v": 128000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 212.62, "u": "https://www.properati.com.ec/detalle/14032-32-e397-777eb7f01706-19aa1d2-8a9a-702e"}, {"id": 62, "n": "Christopher Bernal", "m": 28000.0, "v": 7700000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 275.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-en-venta-con-frente-a-la-autopista-cerca-58923324.html?n_src=Listado&n_pg=1&n_pos=9&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 63, "n": "Christopher Bernal", "m": 28000.0, "v": 4100000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 146.43, "u": "https://www.properati.com.ec/detalle/14032-32-84f8-98ef40691d71-19ab70d-bd88-736d"}, {"id": 64, "n": "Christopher Bernal", "m": 975.0, "v": 175000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 179.49, "u": "https://www.properati.com.ec/detalle/14032-32-6ccd-20b24c95fb71-192592f-88d7-7acf"}, {"id": 65, "n": "Christopher Bernal", "m": 2900.0, "v": 680000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 234.48, "u": "https://www.properati.com.ec/detalle/14032-32-5416-f6d6992f0a34-fdd95193-81ca-3610"}, {"id": 66, "n": "M.Matailo", "m": 1100.0, "v": 140000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 127.27, "u": "https://www.facebook.com/share/1EMXZUzSoC/?mibextid=wwXIfr"}, {"id": 67, "n": "M.Matailo", "m": 650.0, "v": 169000.0, "z": "Rural", "a": "Si", "s": "No", "t": "Plano", "p": "San Joaquin", "vm2": 260.0, "u": "https://www.facebook.com/share/1Bx2uGG2Wz/?mibextid=wwXIfr"}, {"id": 68, "n": "M.Matailo", "m": 2000.0, "v": 250000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "San Joaquin", "vm2": 125.0, "u": "https://www.facebook.com/share/1FCKX8EHyq/?mibextid=wwXIfr"}, {"id": 69, "n": "M.Matailo", "m": 671.0, "v": 148000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 220.57, "u": "https://www.facebook.com/share/17mar8izST/?mibextid=wwXIfr"}, {"id": 70, "n": "M.Matailo", "m": 1000.0, "v": 180000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "San Joaquin", "vm2": 180.0, "u": "https://www.facebook.com/share/1AJ3L9j8aG/?mibextid=wwXIfr"}, {"id": 71, "n": "Anabel Peralta", "m": 9000.0, "v": 290000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Ricaurte", "vm2": 32.22, "u": "https://www.icasas.ec/propiedad/85f5-b5c8-1993b21-bc2f2400e660-7330"}, {"id": 72, "n": "Anabel Peralta", "m": 7743.0, "v": 1160000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 149.81, "u": "https://www.icasas.ec/propiedad/5104-a1a4-1907584-288b53b05e0f-7f5a"}, {"id": 73, "n": "Anabel Peralta", "m": 941.0, "v": 175000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 185.97, "u": "https://www.icasas.ec/propiedad/3cd9-9402-190757d-a80a2a4d38c0-726b"}, {"id": 74, "n": "Anabel Peralta", "m": 1600.0, "v": 118000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Ricaurte", "vm2": 73.75, "u": "https://www.icasas.ec/propiedad/964d-bcce-1964640-93160e2bb03b-7c3c"}, {"id": 75, "n": "Anabel Peralta", "m": 340.74, "v": 140000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 410.87, "u": "https://www.icasas.ec/propiedad/214d-9a36-7d20c679-46bddc52f614-4cd5"}, {"id": 76, "n": "Kerly Tocto", "m": 2200.0, "v": 450000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 204.55, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=1"}, {"id": 77, "n": "Kerly Tocto", "m": 941.0, "v": 175000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 185.97, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=2"}, {"id": 78, "n": "Kerly Tocto", "m": 1500.0, "v": 220000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 146.67, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=3"}, {"id": 79, "n": "Kerly Tocto", "m": 5724.0, "v": 890000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 155.49, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=4"}, {"id": 80, "n": "Kerly Tocto", "m": 733.0, "v": 150000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 204.64, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=5"}, {"id": 81, "n": "Stefany Chere", "m": 2774.3, "v": 411500.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 148.33, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=6"}, {"id": 82, "n": "Méndez", "m": 2940.0, "v": 2940000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 1000.0, "u": "https://www.properati.com.ec/detalle/14032-32-e22c-73e97a495bd6-19ab6cc-8b19-75f1"}, {"id": 83, "n": "Méndez", "m": 968.0, "v": 185000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 191.12, "u": "https://www.properati.com.ec/detalle/14032-32-ae3-cce3e17d8da-19a8456-a618-70b9"}, {"id": 84, "n": "Méndez", "m": 404.0, "v": 225000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Batan", "vm2": 556.93, "u": "https://www.properati.com.ec/detalle/14032-32-e60a-8c0cb0e5e29c-19935ba-98a6-739f"}, {"id": 85, "n": "Méndez", "m": 700.0, "v": 685000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 978.57, "u": "https://www.properati.com.ec/detalle/14032-32-a1-62357b9e59a0-19866bb-8057-70bc"}, {"id": 86, "n": "Méndez", "m": 4495.0, "v": 900000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 200.22, "u": "https://www.properati.com.ec/detalle/14032-32-116a-434f4a577c6f-bd95489f-8bcd-36f4"}, {"id": 87, "n": "Stefany Chere", "m": 7743.0, "v": 1100000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 142.06, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=7"}, {"id": 88, "n": "Stefany Chere", "m": 1601.0, "v": 320000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 199.88, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=8"}, {"id": 89, "n": "Stefany Chere", "m": 2532.0, "v": 700000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 276.46, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=9"}, {"id": 90, "n": "Stefany Chere", "m": 1600.0, "v": 225000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 140.63, "u": "https://www.icasas.ec/propiedad/704c-8910-197c791-7074bc6f241a-739f"}, {"id": 91, "n": "Roberth Valarezo", "m": 240.0, "v": 49000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 204.17, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=11"}, {"id": 92, "n": "Roberth Valarezo", "m": 1300.0, "v": 390000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 300.0, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=12"}, {"id": 93, "n": "Roberth Valarezo", "m": 9500.0, "v": 290000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 30.53, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=13"}, {"id": 94, "n": "Roberth Valarezo", "m": 2301.0, "v": 655000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Ricaurte", "vm2": 284.66, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=14"}, {"id": 95, "n": "Roberth Valarezo", "m": 1929.0, "v": 90000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Ricaurte", "vm2": 46.66, "u": "https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte?utm_source=google&utm_medium=cpc&utm_campaign=Pmax_Sale&gad_source=15"}, {"id": 96, "n": "Alisson Cobos", "m": 150.0, "v": 195000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 1300.0, "u": "https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"}, {"id": 97, "n": "Alisson Cobos", "m": 152.0, "v": 143000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 940.79, "u": "https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"}, {"id": 98, "n": "Alisson Cobos", "m": 147.0, "v": 135000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 918.37, "u": "https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"}, {"id": 99, "n": "Alisson Cobos", "m": 985.0, "v": 1000000.0, "z": "Urbano", "a": "Si", "s": "No", "t": "Plano", "p": "El Batan", "vm2": 1015.23, "u": "https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"}, {"id": 100, "n": "Alisson Cobos", "m": 396.0, "v": 380000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 959.6, "u": "https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"}, {"id": 101, "n": "Michelle Conce", "m": 950.0, "v": 238000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 250.53, "u": "https://www.icasas.ec/propiedad/9bd0-b983-1963b5a-403f65a5ad21-71f4"}, {"id": 102, "n": "Michelle Conce", "m": 1980.0, "v": 157000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 79.29, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-Plano-1.980-m-sup2--via-el-58846132.html?n_src=Listado&n_pg=1&n_pos=9"}, {"id": 103, "n": "Michelle Conce", "m": 676.0, "v": 67000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "El Valle", "vm2": 99.11, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-676-m-sup2--en-venta-camino-al-valle-148148234.html?n_src=Listado&n_pg=1&n_pos=10"}, {"id": 104, "n": "Michelle Conce", "m": 496.0, "v": 62000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 125.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-cuenca-sector-el-valle-st3268-66566216.html?n_src=Listado&n_pg=1&n_pos=8"}, {"id": 105, "n": "Michelle Conce", "m": 2307.54, "v": 148000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 64.14, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-amplio-terreno-en-chilcapamba-con-servicios-basicos-148512012.html?n_src=Listado&n_pg=1&n_pos=7"}, {"id": 106, "n": "Michelle Conce", "m": 1608.33, "v": 67000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 41.66, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-1.608-m-sup2--sector-lagunas-del-sol-145154671.html?n_src=Listado&n_pg=1&n_pos=6"}, {"id": 107, "n": "Giuliana Enriquez", "m": 3098.0, "v": 240000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 77.47, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-el-valle-cuenca-147637911.html?n_src=Listado&n_pg=1&n_pos=1"}, {"id": 108, "n": "Giuliana Enriquez", "m": 1553.09, "v": 105000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 67.61, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-cuenca-sector-castilla-cruz-el-147931470.html?n_src=Listado&n_pg=1&n_pos=2"}, {"id": 109, "n": "Giuliana Enriquez", "m": 560.0, "v": 45000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 80.36, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-venta-terreno-el-valle-cuenca.-147990274.html?n_src=Listado&n_pg=1&n_pos=3"}, {"id": 110, "n": "Giuliana Enriquez", "m": 2870.0, "v": 220000.0, "z": "Rural", "a": "Si", "s": "No", "t": "Irregular", "p": "El Valle", "vm2": 76.66, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-con-excelente-vista-en-la-ciudad-de-cuenca-147113876.html?n_src=Listado&n_pg=1&n_pos=4"}, {"id": 111, "n": "Giuliana Enriquez", "m": 625.0, "v": 78000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 124.8, "u": "https://www.icasas.ec/propiedad/4b46-9bcf-1994486-1f278074b236-787e"}, {"id": 112, "n": "Giuliana Enriquez", "m": 1047.0, "v": 48000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 45.85, "u": "https://www.icasas.ec/propiedad/7b4e-bf01-19b353b-4d12773c7d15-7bd2"}, {"id": 113, "n": "Elizabeth Alvarrazin", "m": 17946.0, "v": 89000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "El Valle", "vm2": 4.96, "u": "https://www.icasas.ec/propiedad/fa6b-9cbd-812426d7-e0f62b1c38e5-4e49"}, {"id": 114, "n": "Elizabeth Alvarrazin", "m": 4300.0, "v": 320000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 74.42, "u": "https://www.icasas.ec/propiedad/271436"}, {"id": 115, "n": "Elizabeth Alvarrazin", "m": 1381.0, "v": 53000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 38.38, "u": "https://www.icasas.ec/propiedad/271175"}, {"id": 116, "n": "Elizabeth Alvarrazin", "m": 1700.0, "v": 120000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "El Valle", "vm2": 70.59, "u": "https://www.icasas.ec/propiedad/57ad-890e-cd6a98c6-9e1f0273c7d6-3cc7"}, {"id": 117, "n": "Elizabeth Alvarrazin", "m": 8800.0, "v": 530000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 60.23, "u": "https://www.icasas.ec/propiedad/9f66-ab26-19981d4-cc7a3fe64d58-7a4c"}, {"id": 118, "n": "Elizabeth Alvarrazin", "m": 1370.0, "v": 110000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 80.29, "u": "https://www.icasas.ec/propiedad/270387"}, {"id": 119, "n": "Klever Tacuri", "m": 1560.0, "v": 120000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "El Valle", "vm2": 76.92, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-amplio-terreno-en-venta-sector-las-lagunas-de-el-valle-t271/5129/"}, {"id": 120, "n": "Klever Tacuri", "m": 1980.0, "v": 178200.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 90.0, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-bonito-terreno-Plano-1980m2-va%C2%ADa-el-valle-%24178200dlrs/4219/"}, {"id": 121, "n": "Klever Tacuri", "m": 1608.0, "v": 67000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 41.67, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-hermoso-terreno-en-venta-1608m2-sector-lagunas-del-sol-el-valle/6955/"}, {"id": 122, "n": "Klever Tacuri", "m": 983.32, "v": 79900.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "El Valle", "vm2": 81.26, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-terreno-en-venta-poloma-el-valle/7118/"}, {"id": 123, "n": "Klever Tacuri", "m": 520.0, "v": 48500.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 93.27, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-vendo-sitio-en-el-valle/252/"}, {"id": 124, "n": "Klever Tacuri", "m": 644.0, "v": 79990.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 124.21, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-venta-de-lotes-en-chilcapamba-listo-para-construir/5336/"}, {"id": 125, "n": "Juan David Alvarez", "m": 215.0, "v": 9900.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 46.05, "u": "https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/terreno-parcela-en-venta-en-valle-azuay-u4119549"}, {"id": 126, "n": "Juan David Alvarez", "m": 6501.21, "v": 360000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "El Valle", "vm2": 55.37, "u": "https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-en-venta-amplio-terreno-en-el-sector-el-valle-cuenca/4350/"}, {"id": 127, "n": "Juan David Alvarez", "m": 1320.0, "v": 105000.0, "z": "Rural", "a": "Si", "s": "No", "t": "Plano", "p": "El Valle", "vm2": 79.55, "u": "https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-venta-de-terreno-%E2%80%93-sector-castilla-cruz-el-valle-2/4281/"}, {"id": 128, "n": "Juan David Alvarez", "m": 1685.0, "v": 60770.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 36.07, "u": "https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-venta-de-terreno-en-el-valle-cuenca-ecuador/2553/"}, {"id": 129, "n": "Juan David Alvarez", "m": 2000.0, "v": 175000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 87.5, "u": "https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-terreno-a-credito/1008/"}, {"id": 130, "n": "Juan David Alvarez", "m": 983.23, "v": 79900.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "El Valle", "vm2": 81.26, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-terreno-en-venta-poloma-el-valle/7118/"}, {"id": 131, "n": "Lisbeth Sanchez", "m": 1305.0, "v": 650000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 498.08, "u": "https://casas.mitula.ec/adform/24301-256-7134-49754ad1522b-8156-19ad10c-dfd7?page=1&pos=0&t_sec=1&t_pvid=8363192c-319e-447d-be3c-5a75c4df67e5&hd=false"}, {"id": 132, "n": "Lisbeth Sanchez", "m": 985.0, "v": 270000.0, "z": "Urbano", "a": "No", "s": "No", "t": "Plano", "p": "El Batan", "vm2": 274.11, "u": "https://casas.mitula.ec/adform/24301-256-7134-49754ad1522b-8156-19ad10c-dfd7?page=1&pos=0&t_sec=1&t_pvid=8363192c-319e-447d-be3c-5a75c4df67e5&hd=false"}, {"id": 133, "n": "Lisbeth Sanchez", "m": 318.0, "v": 470000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 1477.99, "u": "https://casas.trovit.com.ec/detail/46dc81a3-0a1d-3322-8ae5-2581facaa0e3?t_pvid=7ed5dd34-431e-46ad-afdc-0d1517182044&page=1&t_sec=1&pos=4&search_terms=bat%C3%A1n&origin=2&type=direct&trovit_type=10&search_terms=bat%C3%A1n"}, {"id": 134, "n": "Lisbeth Sanchez", "m": 210.0, "v": 161000.0, "z": "Urbano", "a": "No", "s": "No", "t": "Plano", "p": "El Batan", "vm2": 766.67, "u": "https://casas.trovit.com.ec/detail/01951ea4-7c2e-73e7-9e66-1fe80b0d842a?t_pvid=7ed5dd34-431e-46ad-afdc-0d1517182044&page=1&t_sec=1&pos=5&search_terms=bat%C3%A1n&origin=2&type=direct&trovit_type=10&search_terms=bat%C3%A1n"}, {"id": 135, "n": "Lisbeth Sanchez", "m": 294.0, "v": 230000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 782.31, "u": "https://www.facebook.com/groups/gringo.cuenca/posts/2157998864607089/"}, {"id": 136, "n": "Hurtado", "m": 453.0, "v": 180000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Irregular", "p": "San Joaquin", "vm2": 397.35, "u": "Terreno en venta en El Batán | PROPERATI"}, {"id": 137, "n": "Hurtado", "m": 350.0, "v": 130000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 371.43, "u": "https://www.properati.com.ec/detalle/14032-32-6ff4-65905dd29f2a-19707a5-b161-7442"}, {"id": 138, "n": "Hurtado", "m": 4495.0, "v": 900000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 200.22, "u": "https://www.properati.com.ec/detalle/14032-32-116a-434f4a577c6f-bd95489f-8bcd-36f4"}, {"id": 139, "n": "Hurtado", "m": 570.0, "v": 295000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 517.54, "u": "https://www.properati.com.ec/detalle/14032-32-57d9-7ab2379e4ec0-578c045b-b05f-49a4"}, {"id": 140, "n": "Hurtado", "m": 1800.0, "v": 52000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "San Joaquin", "vm2": 28.89, "u": "https://www.properati.com.ec/detalle/14032-32-9ea4-7bcb3044d46d-fe729d6b-90b4-30ed"}, {"id": 141, "n": "Buñay", "m": 570.0, "v": 295000.0, "z": "Urbano", "a": "Si", "s": "No", "t": "Plano", "p": "El Batan", "vm2": 517.54, "u": "https://www.icasas.ec/propiedad/583f-b0c5-578c04c1-7ab2379e4f26-4a0a"}, {"id": 142, "n": "Buñay", "m": 432.0, "v": 125000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 289.35, "u": "https://www.icasas.ec/propiedad/8755-b8b1-5b704e83-e295e6b26b98-4c8e"}, {"id": 143, "n": "Buñay", "m": 2468.0, "v": 475000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "El Batan", "vm2": 192.46, "u": "https://www.properati.com.ec/detalle/14032-32-dd54-2f17271edb85-79b360b3-92d0-3958"}, {"id": 144, "n": "Buñay", "m": 246.0, "v": 179000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 727.64, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-bonita-villa-en-venta-sector-coliseo-mayor-cuenca-63048762.html?n_src=Listado&n_pg=1&n_pos=10"}, {"id": 145, "n": "Buñay", "m": 283.0, "v": 350000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "El Batan", "vm2": 1236.75, "u": "https://www.plusvalia.com/propiedades/clasificado/veclcain-casa-el-batan-147253188.html?n_src=Listado&n_pg=1&n_pos=15"}, {"id": 146, "n": "David Cabrera", "m": 1600.0, "v": 192000.0, "z": "Rural", "a": "Si", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 120.0, "u": "https://www.icasas.ec/propiedad/eeed-ad77-190757f-33ea5588d7ee-7511"}, {"id": 147, "n": "David Cabrera", "m": 6920.0, "v": 400000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Turi", "vm2": 57.8, "u": "https://www.icasas.ec/propiedad/2c8-aa9e-197f5ca-14c526ad14-7605"}, {"id": 148, "n": "David Cabrera", "m": 5600.0, "v": 550000.0, "z": "Urbano", "a": "No", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 98.21, "u": "https://casas.mitula.ec/adform/24301-256-7260-88423db469b3-bd1a-197d7ad-8197?page=1&pos=1&t_sec=1&t_pvid=d78113e6-1dff-4513-aa8e-94caab3c0e80&hd=false"}, {"id": 149, "n": "David Cabrera", "m": 240.0, "v": 20000.0, "z": "Urbano", "a": "No", "s": "No", "t": "Plano", "p": "Turi", "vm2": 83.33, "u": "https://casas.mitula.ec/adform/24301-256-49af-10845bfa3a1a-c06d-90ff907a-7c25?page=1&pos=18&t_sec=1&t_pvid=d78113e6-1dff-4513-aa8e-94caab3c0e80&hd=false"}, {"id": 150, "n": "David Cabrera", "m": 246.25, "v": 38000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 154.31, "u": "https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-turi-venta-de-terreno-en-turi-cuenca-ecuador/2615/"}, {"id": 151, "n": "Kenny Bacuilima", "m": 375.0, "v": 30000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 80.0, "u": "https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-turi-terrenos-de-venta-en-turi/4044/"}, {"id": 152, "n": "Kenny Bacuilima", "m": 1749.0, "v": 310000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 177.24, "u": "https://www.icasas.ec/propiedad/6f50-a287-19a1c53-6f38c0d910c9-7469"}, {"id": 153, "n": "Kenny Bacuilima", "m": 462.0, "v": 20000.0, "z": "Urbano", "a": "Si", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 43.29, "u": "https://www.icasas.ec/propiedad/7bab-bff3-90ff9000-10845bfa39a0-4935"}, {"id": 154, "n": "Kenny Bacuilima", "m": 1500.0, "v": 42000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 28.0, "u": "https://casas.mitula.ec/adform/24301-256-7547-b75688abec48-826e-19172b6-8d5a?page=1&pos=2&t_sec=1&t_pvid=b607008f-9d3f-461c-8721-4d688e8286f1&hd=false"}, {"id": 155, "n": "Kenny Bacuilima", "m": 1900.0, "v": 35000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 18.42, "u": "https://casas.mitula.ec/adform/24301-256-7101-e484f4b05b22-9d4d-19172d6-6151?page=1&pos=3&t_sec=1&t_pvid=b607008f-9d3f-461c-8721-4d688e8286f1&hd=false"}, {"id": 156, "n": "Luis Ortega", "m": 766.0, "v": 160000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 208.88, "u": "venta Terreno Residencial en Turi, Cuenca (BRC21783)- icasas.ec"}, {"id": 157, "n": "Luis Ortega", "m": 224.0, "v": 28500.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Turi", "vm2": 127.23, "u": "https://www.icasas.ec/propiedad/cbc0-83c4-c4559e38-1b4b827d58d7-49c5"}, {"id": 158, "n": "Luis Ortega", "m": 2812.0, "v": 450000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Turi", "vm2": 160.03, "u": "https://www.icasas.ec/propiedad/270965"}, {"id": 159, "n": "Luis Ortega", "m": 670.0, "v": 52000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Turi", "vm2": 77.61, "u": "https://www.icasas.ec/propiedad/a942-93fe-19978fa-90ea7325aebc-787d"}, {"id": 160, "n": "Luis Ortega", "m": 240.0, "v": 20000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Turi", "vm2": 83.33, "u": "https://www.icasas.ec/propiedad/7bab-bff3-90ff9000-10845bfa39a0-4935"}, {"id": 161, "n": "Christian lema", "m": 5000.0, "v": 250000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 50.0, "u": "https://www.icasas.ec/propiedad/142f-bcab-1907580-de6360a38b62-7732"}, {"id": 162, "n": "Christian lema", "m": 769.88, "v": 84000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 109.11, "u": "https://www.icasas.ec/propiedad/f7c8-8ac8-1991164-53cd148e0c45-7109"}, {"id": 163, "n": "Christian lema", "m": 598.94, "v": 164000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Turi", "vm2": 273.82, "u": "https://www.icasas.ec/propiedad/77f9-a664-19a9eb8-bcf78cbf9d8c-77db"}, {"id": 164, "n": "Christian lema", "m": 1800.0, "v": 640000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Turi", "vm2": 355.56, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-la-autopista-146247899.html?n_src=Listado&n_pg=1&n_pos=1"}, {"id": 165, "n": "Christian lema", "m": 293.0, "v": 75000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Turi", "vm2": 255.97, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-a-poca-distancia-del-mirador-de-turi-147761833.html?n_src=Listado&n_pg=1&n_pos=5"}, {"id": 166, "n": "Nathaly Torres", "m": 213.0, "v": 16036.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 75.29, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-en-venta-sector-san-juan-santa-isabel-9-14-145777469.html?n_src=Listado&n_pg=1&n_pos=1"}, {"id": 167, "n": "Nathaly Torres", "m": 315.0, "v": 20265.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 64.33, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-en-venta-sector-san-juan-santa-isabel-6-18-145777305.html?n_src=Listado&n_pg=1&n_pos=2"}, {"id": 168, "n": "Nathaly Torres", "m": 207.0, "v": 20265.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 97.9, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-en-venta-sector-san-juan-santa-isabel-6-19-145777368.html?n_src=Listado&n_pg=1&n_pos=3"}, {"id": 169, "n": "Nathaly Torres", "m": 1230.4, "v": 25000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Santa Isabel", "vm2": 20.32, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-paz-de-portovelo-yunguilla-146455477.html?n_src=Listado&n_pg=1&n_pos=4"}, {"id": 170, "n": "Nathaly Torres", "m": 336.0, "v": 25200.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 75.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-en-venta-santa-isabel-azuay-centro-5-1-3-145780382.html?n_src=Listado&n_pg=1&n_pos=5"}, {"id": 171, "n": "Nahomy Parra", "m": 345.0, "v": 25939.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 75.19, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-en-venta-santa-isabel-azuay-centro-145777503.html?n_src=Listado&n_pg=1&n_pos=6"}, {"id": 172, "n": "Nahomy Parra", "m": 345.0, "v": 26483.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 76.76, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-en-venta-santa-isabel-azuay-centro-145780312.html?n_src=Listado&n_pg=1&n_pos=7"}, {"id": 173, "n": "Nahomy Parra", "m": 361.0, "v": 27097.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 75.06, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-en-venta-santa-isabel-azuay-centro-5-1-1-145780223.html?n_src=Listado&n_pg=1&n_pos=8"}, {"id": 174, "n": "Nahomy Parra", "m": 454.0, "v": 34056.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 75.01, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-en-venta-sector-san-juan-santa-isabel-8-1-145739259.html?n_src=Listado&n_pg=1&n_pos=9"}, {"id": 175, "n": "Nahomy Parra", "m": 958.0, "v": 45000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 46.97, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-en-yunguilla-a-pocos-m-de-la-via-147945498.html?n_src=Listado&n_pg=1&n_pos=10"}, {"id": 176, "n": "David Lozano", "m": 1247.0, "v": 47000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 37.69, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-san-antonio-yunguilla-147434506.html?n_src=Listado&n_pg=1&n_pos=11"}, {"id": 177, "n": "David Lozano", "m": 1060.0, "v": 47697.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 45.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-de-terreno-en-venta-en-catavina-148267647.html?n_src=Listado&n_pg=1&n_pos=12"}, {"id": 178, "n": "David Lozano", "m": 2758.0, "v": 48000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 17.4, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-en-venta-terreno-de-2758-en-yunguilla-san-nicolas-147541669.html?n_src=Listado&n_pg=1&n_pos=13"}, {"id": 179, "n": "David Lozano", "m": 4200.0, "v": 48500.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 11.55, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-amplio-terreno-de-venta-sector-rircay-yunguilla-t467-147655569.html?n_src=Listado&n_pg=1&n_pos=14"}, {"id": 180, "n": "David Lozano", "m": 3517.0, "v": 59789.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 17.0, "u": "http://plusvalia.com/propiedades/clasificado/vecltein-hermosos-lotes-en-venta-en-yungilla-146258351.html?n_src=Listado&n_pg=1&n_pos=15"}, {"id": 181, "n": "Miguel Tapia", "m": 4005.0, "v": 56070.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 14.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-espectaculares-terrenos-en-venta.-en-la-mejor-zona-63843968.html?n_src=Listado&n_pg=1&n_pos=16"}, {"id": 182, "n": "Miguel Tapia", "m": 1956.0, "v": 58960.0, "z": "Rural", "a": "No", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 30.14, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-3-lotes-de-terreno-en-yunguilla-sector-los-147927057.html?n_src=Listado&n_pg=1&n_pos=17"}, {"id": 183, "n": "Miguel Tapia", "m": 2500.0, "v": 75000.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 30.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-de-venta-sector-yunguilla-t409-147791738.html?n_src=Listado&n_pg=1&n_pos=18"}, {"id": 184, "n": "Miguel Tapia", "m": 2522.0, "v": 75664.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 30.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-de-venta-en-yunguilla-azuay-sector-parque-143422301.html?n_src=Listado&n_pg=1&n_pos=19"}, {"id": 185, "n": "Miguel Tapia", "m": 1766.0, "v": 76000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 43.04, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-se-vende-lote-en-yunguilla-sector-san-antonio-147434789.html?n_src=Listado&n_pg=1&n_pos=20"}, {"id": 186, "n": "Carlos I", "m": 1597.0, "v": 130000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 81.4, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-con-casa-de-eventos-yunguilla-147633238.html?n_src=Listado&n_pg=1&n_pos=24&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 187, "n": "Carlos I", "m": 1969.0, "v": 118146.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Santa Isabel", "vm2": 60.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-en-venta-con-todas-las-obras-en-yunguilla-143826861.html?n_src=Listado&n_pg=1&n_pos=23&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 188, "n": "Carlos I", "m": 9691.0, "v": 115000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Santa Isabel", "vm2": 11.87, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-lentag-yunguilla-146981103.html?n_src=Listado&n_pg=1&n_pos=22&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 189, "n": "Carlos I", "m": 5000.0, "v": 90000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Santa Isabel", "vm2": 18.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-yunguilla-a-$18-el-m-sup2-146994925.html?n_src=Listado&n_pg=1&n_pos=21&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 190, "n": "Carlos I", "m": 3009.0, "v": 144990.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 48.19, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-se-vende-lote-en-yunguilla-sector-san-antonio-147434789.html?n_src=Listado&n_pg=1&n_pos=20&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 191, "n": "MajoQ", "m": 4200.0, "v": 48500.0, "z": "Rural", "a": "Si", "s": "Si", "t": "Irregular", "p": "Santa Isabel", "vm2": 11.55, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-amplio-terreno-de-venta-sector-rircay-yunguilla-t467-147655569.html?n_src=Listado&n_pg=1&n_pos=32&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 192, "n": "MajoQ", "m": 6660.0, "v": 150000.0, "z": "Rural", "a": "No", "s": "No", "t": "Irregular", "p": "Santa Isabel", "vm2": 22.52, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein--terreno-en-venta-en-yunguilla!-zona-de-alta-plusvalia-146919442.html?n_src=Listado&n_pg=1&n_pos=31&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 193, "n": "MajoQ", "m": 5000.0, "v": 90000.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Santa Isabel", "vm2": 18.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-yunguilla-a-$18-el-m-sup2-146994925.html?n_src=Listado&n_pg=1&n_pos=30&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 194, "n": "MajoQ", "m": 1956.0, "v": 58860.0, "z": "Rural", "a": "No", "s": "No", "t": "Plano", "p": "Santa Isabel", "vm2": 30.09, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-3-lotes-de-terreno-en-yunguilla-sector-los-147927057.html?n_src=Listado&n_pg=1&n_pos=29&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}, {"id": 195, "n": "MajoQ", "m": 5000.0, "v": 250000.0, "z": "Rural", "a": "No", "s": "Si", "t": "Plano", "p": "Santa Isabel", "vm2": 50.0, "u": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-exclusivo-en-venta-5.000-m-sup2--lotizable-la-147931364.html?n_src=Listado&n_pg=1&n_pos=28&utm_source=share&utm_medium=copyLink&utm_campaign=property_share"}];
+
+// Polígonos aproximados y coordenadas de las 7 parroquias en Cuenca y Santa Isabel
+const PARROQUIAS_GEO = {
+  "El Batan": {
+    lat: -2.9052, lng: -79.0268,
+    canton: "Cantón Cuenca (Parroquia Urbana)",
+    desc: "Parroquia urbana céntrica-oeste de Cuenca, Ecuador (Av. Remigio Crespo / Coliseo Mayor / Av. 12 de Abril).",
+    poly: [
+      [-2.8965, -79.0355], [-2.8950, -79.0250], [-2.8985, -79.0170],
+      [-2.9080, -79.0165], [-2.9145, -79.0235], [-2.9130, -79.0350], [-2.9045, -79.0375]
+    ]
+  },
+  "San Joaquin": {
+    lat: -2.8915, lng: -79.0585,
+    canton: "Cantón Cuenca (Parroquia Rural)",
+    desc: "Parroquia rural al oeste de Cuenca, Ecuador (corredor gastronómico y residencial hacia Soldados/Cajas; incluye el lote recomendado ID 140).",
+    poly: [
+      [-2.8740, -79.0850], [-2.8720, -79.0480], [-2.8850, -79.0365],
+      [-2.9030, -79.0375], [-2.9120, -79.0550], [-2.9080, -79.0860], [-2.8910, -79.0920]
+    ]
+  },
+  "Ricaurte": {
+    lat: -2.8605, lng: -78.9620,
+    canton: "Cantón Cuenca (Parroquia Rural)",
+    desc: "Parroquia rural al noreste de Cuenca, Ecuador (expansión urbana en el eje Parque Industrial – Ricaurte – Sinincay).",
+    poly: [
+      [-2.8380, -78.9850], [-2.8360, -78.9520], [-2.8520, -78.9380],
+      [-2.8760, -78.9420], [-2.8820, -78.9680], [-2.8720, -78.9870], [-2.8550, -78.9900]
+    ]
+  },
+  "Turi": {
+    lat: -2.9275, lng: -79.0075,
+    canton: "Cantón Cuenca (Parroquia Rural)",
+    desc: "Parroquia rural y mirador natural al sur de Cuenca, Ecuador (conectada por la Av. Circunvalación Sur).",
+    poly: [
+      [-2.9150, -79.0230], [-2.9140, -78.9950], [-2.9240, -78.9880],
+      [-2.9410, -78.9940], [-2.9440, -79.0140], [-2.9340, -79.0260]
+    ]
+  },
+  "El Valle": {
+    lat: -2.9420, lng: -78.9660,
+    canton: "Cantón Cuenca (Parroquia Rural)",
+    desc: "Parroquia rural al sureste de Cuenca, Ecuador (sectores Chilcapamba, Castilla Cruz, Lagunas del Sol y vía a Santa Ana).",
+    poly: [
+      [-2.9160, -78.9880], [-2.9150, -78.9520], [-2.9360, -78.9380],
+      [-2.9660, -78.9460], [-2.9710, -78.9760], [-2.9520, -78.9920]
+    ]
+  },
+  "Tarqui": {
+    lat: -3.0140, lng: -79.0380,
+    canton: "Cantón Cuenca (Parroquia Rural)",
+    desc: "Parroquia rural al sur de Cuenca, Ecuador (vía Cuenca–Girón–Pasaje, sectores Tutupali, Zhucay y Carmen de Tarqui).",
+    poly: [
+      [-2.9620, -79.0750], [-2.9580, -79.0150], [-2.9850, -78.9920],
+      [-3.0480, -79.0020], [-3.0650, -79.0480], [-3.0350, -79.0820]
+    ]
+  },
+  "Santa Isabel": {
+    lat: -3.2745, lng: -79.3145,
+    canton: "Cantón Santa Isabel — Provincia del Azuay, Ecuador",
+    desc: "Cantón azuayo al suroeste de Cuenca, Ecuador (valle cálido de Yunguilla, Lentag y Rircay, ~65 km desde Cuenca por la vía Girón–Pasaje).",
+    poly: [
+      [-3.2250, -79.3650], [-3.2200, -79.2800], [-3.2650, -79.2550],
+      [-3.3200, -79.2750], [-3.3280, -79.3450], [-3.2850, -79.3750]
+    ]
+  }
+};
+
+// Estado de parroquias seleccionadas (Set vacío = Todas)
+let selectedParroquias = new Set();
+
+const map = L.map('map').setView([-2.935, -79.020], 11);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; OpenStreetMap &copy; CARTO',
+  maxZoom: 18
+}).addTo(map);
+
+const markersMap = {};
+const polysMap = {};
+
+function median(arr) {
+  if (!arr.length) return 0;
+  const s = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+const selParr = document.getElementById('f-parroquia');
+const pillsBox = document.getElementById('parroquia-pills');
+
+const allPill = document.createElement('button');
+allPill.className = 'pill active';
+allPill.textContent = 'Todas las Parroquias (195)';
+allPill.dataset.parr = 'ALL';
+allPill.onclick = () => resetParroquiaSelection();
+pillsBox.appendChild(allPill);
+
+Object.keys(PARROQUIAS_GEO).forEach(pName => {
+  const rowsP = DATA.filter(d => d.p === pName);
+  const avgVm2 = rowsP.reduce((acc, r) => acc + r.vm2, 0) / rowsP.length;
+
+  const opt = document.createElement('option');
+  opt.value = pName;
+  opt.textContent = `${pName} (${rowsP.length} terrenos)`;
+  selParr.appendChild(opt);
+
+  const pill = document.createElement('button');
+  pill.className = 'pill';
+  pill.textContent = `${pName} (${rowsP.length})`;
+  pill.dataset.parr = pName;
+  pill.onclick = () => toggleParroquia(pName);
+  pillsBox.appendChild(pill);
+
+  const geo = PARROQUIAS_GEO[pName];
+  const poly = L.polygon(geo.poly, {
+    color: '#1B365D',
+    fillColor: '#2A6F97',
+    fillOpacity: 0.16,
+    weight: 2
+  }).addTo(map);
+
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="parroquia-marker" id="mk-${pName.replace(/\s+/g, '')}">${pName}<small>${rowsP.length} lotes • $${avgVm2.toFixed(0)}/m²</small></div>`,
+    iconSize: [118, 36],
+    iconAnchor: [59, 18]
+  });
+
+  const marker = L.marker([geo.lat, geo.lng], { icon }).addTo(map);
+  const popupHtml = `
+    <div style="font-family:Inter,sans-serif;min-width:200px;">
+      <strong style="color:#1B365D;font-size:13.5px;">Parroquia ${pName}</strong>
+      <p style="font-size:11px;color:#475569;margin:4px 0;">${geo.desc}</p>
+      <div style="font-size:11.5px;margin-top:6px;">
+        • <b>Terrenos:</b> ${rowsP.length}<br>
+        • <b>Costo Promedio:</b> $${avgVm2.toFixed(2)}/m²<br>
+        • <b>Costo Mínimo:</b> $${Math.min(...rowsP.map(r => r.vm2)).toFixed(2)}/m²
+      </div>
+    </div>
+  `;
+  marker.bindPopup(popupHtml);
+  marker.on('click', () => toggleParroquia(pName));
+  poly.on('click', () => { marker.openPopup(); toggleParroquia(pName); });
+
+  markersMap[pName] = marker;
+  polysMap[pName] = poly;
+});
+
+function toggleParroquia(pName) {
+  const isMulti = document.getElementById('chk-multi').checked;
+  if (isMulti) {
+    if (selectedParroquias.has(pName)) {
+      selectedParroquias.delete(pName);
+    } else {
+      selectedParroquias.add(pName);
+    }
+  } else {
+    if (selectedParroquias.size === 1 && selectedParroquias.has(pName)) {
+      selectedParroquias.clear();
+    } else {
+      selectedParroquias.clear();
+      selectedParroquias.add(pName);
+    }
+  }
+  syncSelectionUI(pName);
+}
+
+function onDropdownParroquia(val) {
+  selectedParroquias.clear();
+  if (val !== 'ALL') {
+    selectedParroquias.add(val);
+  }
+  syncSelectionUI(val !== 'ALL' ? val : null);
+}
+
+function resetParroquiaSelection() {
+  selectedParroquias.clear();
+  syncSelectionUI(null);
+}
+
+function syncSelectionUI(lastClickedParr) {
+  // Sincronizar dropdown
+  if (selectedParroquias.size === 0) {
+    selParr.value = 'ALL';
+  } else if (selectedParroquias.size === 1) {
+    selParr.value = [...selectedParroquias][0];
+  } else {
+    selParr.value = 'ALL';
+  }
+
+  // Enfocar mapa
+  if (selectedParroquias.size === 1) {
+    const only = [...selectedParroquias][0];
+    const g = PARROQUIAS_GEO[only];
+    map.flyTo([g.lat, g.lng], only === 'Santa Isabel' ? 12 : 13, { duration: 0.65 });
+    markersMap[only].openPopup();
+  } else if (selectedParroquias.size > 1) {
+    const bounds = L.latLngBounds([...selectedParroquias].map(p => [PARROQUIAS_GEO[p].lat, PARROQUIAS_GEO[p].lng]));
+    map.flyToBounds(bounds.pad(0.35), { duration: 0.65 });
+  } else {
+    map.closePopup();
+    map.flyTo([-2.935, -79.020], 11, { duration: 0.65 });
+  }
+
+  applyFilters();
+}
+
+let chartParr = null;
+let chartCar = null;
+
+function initCharts() {
+  const ctx1 = document.getElementById('chartParroquia').getContext('2d');
+  const pNames = Object.keys(PARROQUIAS_GEO);
+  const paired = pNames.map(n => {
+    const sub = DATA.filter(d => d.p === n);
+    return { n, v: +(sub.reduce((a, b) => a + b.vm2, 0) / sub.length).toFixed(2) };
+  }).sort((a, b) => b.v - a.v);
+
+  chartParr = new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: paired.map(x => x.n),
+      datasets: [{
+        label: 'Costo Promedio ($/m²)',
+        data: paired.map(x => x.v),
+        backgroundColor: paired.map(x => x.n === 'San Joaquin' ? '#0D9488' : '#2A6F97'),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (evt, elems) => {
+        if (elems.length > 0) {
+          const clickedParr = chartParr.data.labels[elems[0].index];
+          toggleParroquia(clickedParr);
+        }
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` $${ctx.parsed.x.toFixed(2)} / m² (Clic para seleccionar)` } }
+      },
+      scales: {
+        x: { grid: { color: '#F1F5F9' }, ticks: { callback: v => '$' + v, font: { size: 10 } } },
+        y: { grid: { display: false }, ticks: { font: { size: 11, weight: '600' } } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById('chartCaract').getContext('2d');
+  chartCar = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: ['Zona Rural', 'Serv. Básicos (Sí)', 'Alcantarillado (Sí)', 'Topog. Plana', 'Perfil Óptimo'],
+      datasets: [{
+        label: '% de Terrenos',
+        data: [83.6, 79.0, 67.7, 58.5, 43.1],
+        backgroundColor: ['#64748B', '#1B365D', '#2A6F97', '#3B82F6', '#0D9488'],
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y.toFixed(1)}% de la selección` } }
+      },
+      scales: {
+        y: { max: 100, grid: { color: '#F1F5F9' }, ticks: { callback: v => v + '%', font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { font: { size: 10, weight: '600' } } }
+      }
+    }
+  });
+}
+
+function applyFilters() {
+  const fZona = document.getElementById('f-zona').value;
+  const fTopo = document.getElementById('f-topo').value;
+  const fAlc  = document.getElementById('f-alcant').value;
+  const fServ = document.getElementById('f-serv').value;
+  const isAllParr = selectedParroquias.size === 0;
+
+  // Actualizar píldoras
+  document.querySelectorAll('.pill').forEach(el => {
+    const p = el.dataset.parr;
+    el.classList.toggle('active', p === 'ALL' ? isAllParr : selectedParroquias.has(p));
+  });
+
+  // Actualizar marcadores y polígonos del mapa
+  Object.keys(PARROQUIAS_GEO).forEach(pName => {
+    const active = selectedParroquias.has(pName);
+    const mkEl = document.getElementById('mk-' + pName.replace(/\s+/g, ''));
+    if (mkEl) mkEl.classList.toggle('selected', active);
+    if (polysMap[pName]) {
+      polysMap[pName].setStyle({
+        color: active ? '#0D9488' : '#1B365D',
+        fillColor: active ? '#14B8A6' : '#2A6F97',
+        fillOpacity: active ? 0.38 : 0.14,
+        weight: active ? 3 : 1.5
+      });
+    }
+  });
+
+  // Actualizar colores del gráfico de parroquias
+  if (chartParr) {
+    chartParr.data.datasets[0].backgroundColor = chartParr.data.labels.map(lbl =>
+      !isAllParr ? (selectedParroquias.has(lbl) ? '#0D9488' : '#CBD5E1') : (lbl === 'San Joaquin' ? '#0D9488' : '#2A6F97')
+    );
+    chartParr.update();
+  }
+
+  // Filtrar datos
+  const filtered = DATA.filter(d => {
+    if (!isAllParr && !selectedParroquias.has(d.p)) return false;
+    if (fZona !== 'ALL' && d.z !== fZona) return false;
+    if (fTopo !== 'ALL' && d.t !== fTopo) return false;
+    if (fAlc  !== 'ALL' && d.a !== fAlc) return false;
+    if (fServ !== 'ALL' && d.s !== fServ) return false;
+    return true;
+  });
+
+  const n = filtered.length;
+  const scopeLabel = isAllParr ? 'Todas las Parroquias' : [...selectedParroquias].join(', ');
+  document.getElementById('active-scope-badge').textContent = `Seleccionadas: ${scopeLabel} (${n} terrenos)`;
+  document.getElementById('kpi-count').textContent = n;
+  document.getElementById('kpi-count-sub').textContent = `${((n / DATA.length) * 100).toFixed(1)}% del total de 195`;
+
+  // Actualizar ficha descriptiva bajo el mapa
+  const fichaEl = document.getElementById('parr-ficha');
+  if (selectedParroquias.size === 1) {
+    const pOnly = [...selectedParroquias][0];
+    fichaEl.innerHTML = `<strong>Parroquia ${pOnly}:</strong> ${PARROQUIAS_GEO[pOnly].desc}`;
+  } else if (selectedParroquias.size > 1) {
+    fichaEl.innerHTML = `<strong>Comparando ${selectedParroquias.size} parroquias (${scopeLabel}):</strong> Mostrando indicadores agregados de los ${n} terrenos filtrados.`;
+  } else {
+    fichaEl.innerHTML = `<strong>Vista General (7 Parroquias):</strong> Toca cualquier parroquia en el mapa para acercar la vista y ver sus indicadores locales. Mejor oportunidad urbana: <b>ID 140 en San Joaquín ($52,000 — $28.89/m²)</b>.`;
+  }
+
+  if (n > 0) {
+    const vals = filtered.map(d => d.v);
+    const vm2s = filtered.map(d => d.vm2);
+    const areas = filtered.map(d => d.m);
+    const optCount = filtered.filter(d => d.t === 'Plano' && d.a === 'Si' && d.s === 'Si').length;
+
+    const avgVal = vals.reduce((a, b) => a + b, 0) / n;
+    const avgVm2 = vm2s.reduce((a, b) => a + b, 0) / n;
+    const avgArea = areas.reduce((a, b) => a + b, 0) / n;
+
+    document.getElementById('kpi-val-avg').textContent = '$' + Math.round(avgVal).toLocaleString('en-US');
+    document.getElementById('kpi-val-med').textContent = 'Mediana: $' + Math.round(median(vals)).toLocaleString('en-US');
+
+    document.getElementById('kpi-vm2-avg').textContent = '$' + avgVm2.toFixed(2);
+    document.getElementById('kpi-vm2-med').textContent = `Mediana: $${median(vm2s).toFixed(2)} | Mín: $${Math.min(...vm2s).toFixed(2)}`;
+
+    document.getElementById('kpi-area-avg').textContent = Math.round(avgArea).toLocaleString('en-US') + ' m²';
+    document.getElementById('kpi-area-med').textContent = 'Mediana: ' + Math.round(median(areas)).toLocaleString('en-US') + ' m²';
+
+    document.getElementById('kpi-opt').textContent = `${optCount} (${((optCount / n) * 100).toFixed(1)}%)`;
+
+    if (chartCar) {
+      chartCar.data.datasets[0].data = [
+        (filtered.filter(d => d.z === 'Rural').length / n) * 100,
+        (filtered.filter(d => d.s === 'Si').length / n) * 100,
+        (filtered.filter(d => d.a === 'Si').length / n) * 100,
+        (filtered.filter(d => d.t === 'Plano').length / n) * 100,
+        (optCount / n) * 100
+      ];
+      chartCar.update();
+    }
+  } else {
+    ['kpi-val-avg', 'kpi-vm2-avg', 'kpi-area-avg', 'kpi-opt'].forEach(id => document.getElementById(id).textContent = '—');
+  }
+
+  const sorted = [...filtered].sort((a, b) => a.vm2 - b.vm2);
+  document.getElementById('table-title').textContent = `Listado de Terrenos de la Selección (${n})`;
+  document.getElementById('tbody-terrenos').innerHTML = sorted.map(r => `
+    <tr class="${r.id === 140 ? 'highlight-row' : ''}">
+      <td><b>${r.id}</b>${r.id === 140 ? ' ★' : ''}</td>
+      <td>${r.p}</td>
+      <td><span class="tag ${r.z === 'Urbano' ? 'tag-urb' : 'tag-rur'}">${r.z}</span></td>
+      <td>${r.m.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
+      <td>$${r.v.toLocaleString('en-US')}</td>
+      <td><b>$${r.vm2.toFixed(2)}</b></td>
+      <td>${r.t}</td>
+      <td><span class="tag ${r.a === 'Si' ? 'tag-si' : 'tag-no'}">${r.a}</span></td>
+      <td><span class="tag ${r.s === 'Si' ? 'tag-si' : 'tag-no'}">${r.s}</span></td>
+      <td>${r.n}</td>
+      <td><a class="link-anuncio" href="${r.u}" target="_blank">Ver anuncio</a></td>
+    </tr>
+  `).join('');
+}
+
+function resetFilters() {
+  selectedParroquias.clear();
+  document.getElementById('f-parroquia').value = 'ALL';
+  document.getElementById('f-zona').value = 'ALL';
+  document.getElementById('f-topo').value = 'ALL';
+  document.getElementById('f-alcant').value = 'ALL';
+  document.getElementById('f-serv').value = 'ALL';
+  syncSelectionUI(null);
+}
+
+initCharts();
+applyFilters();
+</script>
+</body>
+</html>
+
